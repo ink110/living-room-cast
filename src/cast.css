@@ -1,0 +1,253 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f5f6f4;
+  color: #14231f;
+  font:
+    16px/1.6 'Figtree',
+    'PingFang SC',
+    system-ui,
+    sans-serif;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+}
+main {
+  padding: 44px clamp(25px, 6vw, 84px);
+  width: min(1130px, 100%);
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 20px;
+  font-weight: 650;
+  margin-bottom: clamp(32px, 7vh, 64px);
+}
+header img {
+  width: 34px;
+  height: 34px;
+  display: block;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(302px, 1fr);
+  gap: clamp(34px, 6vw, 84px);
+  align-items: center;
+}
+.display {
+  background: #182320;
+  border-radius: 15px;
+  overflow: hidden;
+}
+.display svg {
+  width: 100%;
+  display: block;
+}
+#trail {
+  transform: translateX(210px);
+  animation: pan 3.5s cubic-bezier(0.39, 0.02, 0.61, 0.98) infinite alternate;
+}
+body[data-state='live'] #trail {
+  animation-duration: 2s;
+}
+body[data-state='error'] #trail {
+  animation-play-state: paused;
+}
+@keyframes pan {
+  from {
+    transform: translateX(90px);
+  }
+  to {
+    transform: translateX(370px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #trail {
+    animation: none;
+  }
+}
+.scope,
+.detail,
+footer {
+  color: #57645e;
+  font-size: 14px;
+}
+.detail {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.scope {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 500;
+}
+#dot {
+  width: 9px;
+  height: 9px;
+  background: #198058;
+  border-radius: 50%;
+}
+body[data-state='working'] #dot {
+  background: #bf8728;
+}
+body[data-state='error'] #dot {
+  background: #bb5031;
+}
+h1.ts-title {
+  font-size: clamp(29px, 3.35vw, 41px);
+  line-height: 1.23;
+  margin: 14px 0;
+}
+p {
+  color: #4c5854;
+  margin: 0;
+  font-size: 17px;
+  max-width: 21em;
+  min-height: 3.4em;
+}
+button {
+  line-height: 1.25;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  border: none;
+  border-radius: 10px;
+  background: #1a614a;
+  color: white;
+  min-height: 52px;
+  padding: 14px 24px;
+  cursor: pointer;
+  margin-top: 26px;
+  min-width: 190px;
+  transition: background 0.16s;
+}
+button:disabled {
+  opacity: 0.67;
+  cursor: default;
+}
+button:hover:enabled {
+  background: #0e4636;
+}
+button:focus-visible {
+  outline: 3px solid #23745b;
+  outline-offset: 4px;
+}
+body[data-state='live'] button {
+  background: #27342e;
+}
+footer {
+  margin-top: clamp(42px, 8vh, 80px);
+  padding-top: 18px;
+  border-top: 1px solid #d6dbd7;
+}
+@media (max-width: 750px) {
+  main {
+    max-width: 530px;
+    padding: 30px 24px;
+  }
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+  header {
+    margin-bottom: 25px;
+  }
+  .actions button {
+    width: 100%;
+    margin-top: 20px;
+  }
+  .detail,
+  footer {
+    font-size: 13px;
+  }
+  footer {
+    margin-top: 32px;
+  }
+  h1.ts-title {
+    margin: 8px 0 12px;
+  }
+  p {
+    font-size: 16px;
+    min-height: 0;
+  }
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: #42594e;
+}
+.option input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: #1a614a;
+}
+.option:has(:disabled) {
+  opacity: 0.55;
+}
+
+#cancel {
+  min-width: auto;
+  margin-left: 10px;
+  color: #1a614a;
+  background: transparent;
+  padding: 10px;
+}
+@media (max-width: 750px) {
+  .actions #cancel {
+    margin: 5px 0;
+  }
+}
+
+details {
+  font-size: 14px;
+  color: #42594e;
+  margin-top: 12px;
+}
+summary,
+.option,
+.option input {
+  cursor: pointer;
+}
+details[open] {
+  border-left: 2px solid #c8d8cd;
+  padding-left: 12px;
+}
+#health {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #436253;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.detail {
+  flex-wrap: wrap;
+}
+body[data-state='live'] #trail {
+  animation-play-state: paused;
+}
+
+#targets {
+  width: 100%;
+  max-width: 23em;
+  padding: 8px 10px;
+  font: inherit;
+  color: #16372d;
+  background: #fff;
+  border: 1px solid #b9c8c0;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+.ts-title {
+  overflow-wrap: anywhere;
+}
