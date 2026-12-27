@@ -114,7 +114,7 @@ class NativeHost(unittest.TestCase):
         self.resolve.assert_not_called()
 
     def test_existing_transport(self):
-        for state in ("PLAYING", " PAUSED_PLAYBACK "):
+        for state in ("PLAYING", " PAUSED_PLAYBACK ", "TRANSITIONING"):
             self.tv.state.return_value = state
             self.assertIn("已有投屏", self.exchange(START)[0]["message"])
         self.create.assert_not_called()

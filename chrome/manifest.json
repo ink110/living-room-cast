@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "客厅投屏",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "在电影页点一次，同步投出当前标签页的画面和声音，在小米电视上全屏播放。再次点击停止。",
   "minimum_chrome_version": "116",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApwxJ4S0wQo7vIOZY+v0/NOwcpy8x1fYrB04+DVfkVHVnb0e0PoDqV+1hqsN6t5kjR8QEfSzcKnpannzp4lY4piGHFxKkh6R1qS64GpWekNGHb/3E0HZTbNf3FQA8RNYvG9XwaHCoGSq7zJv6kMrDYrf9zvdINH4Enq6IRdO75zOfhYq3dIwDL9rIjLouVloZnvxacg0yPdNJhOvI8eXuEGesp6am+eqetVEoVVBZ4N/vjI229cODRTGPzwaJshpXO70vRHqWIdIAiAf9Ut2kVMhcw6+VWiKi05x8oSFl4xrWcCYLiyjpbBm68FYTCWKPBcoI6pK9aeraO+VMbkqOhwIDAQAB",

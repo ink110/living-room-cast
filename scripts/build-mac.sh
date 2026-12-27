@@ -12,7 +12,7 @@ cp macos/Info.plist "$contents"
 xcrun clang -Os -fobjc-arc -arch arm64 -arch x86_64 -mmacosx-version-min=12.0 \
   -framework AppKit macos/LivingRoom.m -o "$contents/MacOS/LivingRoom"
 cp macos/Cast.icns LICENSE "$contents/Resources/"
-for file in main.py encoder_params.py renderer.py stream.py kodi_stream.py index.html capture.js guard.js video-diag.js logo.svg font.css cast.css OFL.txt; do
+for file in main.py encoder_params.py renderer.py smartshare.py stream.py kodi_stream.py index.html capture.js guard.js video-diag.js logo.svg font.css cast.css OFL.txt; do
   cp "src/$file" "$contents/Resources/"
 done
 plutil -lint "$contents/Info.plist"

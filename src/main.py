@@ -9,10 +9,11 @@ import subprocess
 import sys
 import threading
 import time
+import xml.etree.ElementTree as ET
 
 from encoder_params import ffmpeg
 from kodi_stream import Cast as KodiCast
-from renderer import discover, resolve
+from smartshare import PairedTV, discover, resolve
 from stream import Cast, now, spawn
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -59,7 +60,8 @@ class Hub:
                     self.devices = {}
                 self.last_find = now()
             devices = [
-                dict(key=k, name=tv.name, ip=tv.ip) for k, tv in self.devices.items()
+                dict(key=k, name=tv.name, ip=tv.ip, standby=isinstance(tv, PairedTV))
+                for k, tv in self.devices.items()
             ]
             tv = c.tv if c else None
             if tv and tv.is_kodi:
@@ -80,7 +82,7 @@ class Hub:
                 diagnostics=bool(os.environ.get("CAST_METRICS")),
             )
 
-    def start(self, small=False, kodi=False, target=""):
+    def start(self, small=False, kodi=False, target="", *, require_idle=False):
         with self.lock:
             if self.current and not self.current.closed:
                 raise ValueError("已有标签页在投屏。")
@@ -89,7 +91,18 @@ class Hub:
             self.last_find = -100
             if target not in self.devices:
                 raise ValueError("未找到选中的小米电视，请重新选择。")
-            tv = resolve(self.devices[target], kodi=kodi)
+            selected = self.devices[target]
+            tv = resolve(selected, kodi=kodi)
+            if require_idle or isinstance(selected, PairedTV):
+                # 唤起后再核对状态，避免抢占别人刚开始的投屏。
+                try:
+                    state = (tv.state() or "").strip().upper()
+                except (OSError, RuntimeError, ValueError, ET.ParseError):
+                    if isinstance(selected, PairedTV):
+                        raise ValueError("电视接收器暂时没有响应，请稍后重试。") from None
+                    state = ""
+                if state in ("PLAYING", "PAUSED_PLAYBACK", "TRANSITIONING"):
+                    raise ValueError("电视已有投屏，请先结束原来的投屏。")
             self.error = ""
             self.current = (KodiCast if tv.is_kodi else Cast)(tv, small=small)
             return self.current.id

@@ -39,7 +39,7 @@ STATE = APP / ".install.json"
 REGISTER = (HOME / "Library/Application Support/Google/Chrome/NativeMessagingHosts"
             / (HOST + ".json"))
 ENTRY = "服务/start.sh"
-SERVICES = ("native_host", "main", "renderer", "encoder_params", "stream", "kodi_stream")
+SERVICES = ("native_host", "main", "renderer", "smartshare", "encoder_params", "stream", "kodi_stream")
 FILES = ["服务/" + name + ".py" for name in SERVICES]
 LAUNCHER = b'''#!/bin/sh
 set -eu
@@ -84,7 +84,7 @@ def load_package():
     return files
 
 
-def validate(files):
+def validate(files, *, rollback=False):
     manifest = json.loads(files["扩展/manifest.json"])
     key = base64.b64decode(manifest["key"], validate=True)
     extension_id = hashlib.sha256(key).hexdigest()[:32].translate(
@@ -99,7 +99,11 @@ def validate(files):
     for name in required:
         if not files.get("扩展/" + name):
             raise ValueError(f"缺少扩展文件 {name}，请重新解压完整安装包。")
-    if any(not files.get(f) for f in FILES + [ENTRY]):
+    required_host = FILES + [ENTRY]
+    # 首次升级前的快照可能还没有 smartshare。新安装和升级仍必须提供完整模块。
+    if rollback and "服务/smartshare.py" not in files:
+        required_host.remove("服务/smartshare.py")
+    if any(not files.get(f) for f in required_host):
         raise ValueError("本机程序文件不完整。")
 
 
@@ -187,7 +191,7 @@ def main(args):
     else:
         files = load_package()
     if not uninstall:
-        validate(files)
+        validate(files, rollback=args == ["--rollback"])
 
     changes, previous = [], {}
     for name in sorted(set(state["files"]) | set(files)):

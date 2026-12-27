@@ -194,9 +194,10 @@
           'check',
         );
       } else {
+        const standby = d.devices.some((t) => t.key === selected && t.standby);
         show(
           localError ? 'error' : 'ready',
-          localError ? '请重新选择' : '电视已就绪',
+          localError ? '请重新选择' : standby ? '已找到电视' : '电视已就绪',
           localError || tip(),
           '选择电影标签页',
           'start',
@@ -417,8 +418,14 @@
   async function connect(c) {
     try {
       c.timing = window.captureTiming?.(c.video);
-      show('working', '正在连接电视', '请保持电影标签页打开。', '连接中…', 'wait');
-      const data = await request(el('compact').checked ? 'small' : 'start', 'POST', null, 12000, {
+      show(
+        'working',
+        '正在连接电视',
+        '请保持电影标签页打开。自动打开电视的「无线投屏」可能需要十几秒。',
+        '连接中…',
+        'wait',
+      );
+      const data = await request(el('compact').checked ? 'small' : 'start', 'POST', null, 26000, {
         'X-Receiver': kodi.checked ? 'kodi' : 'native',
         'X-Target': c.target,
       });

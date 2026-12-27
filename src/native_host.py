@@ -79,15 +79,8 @@ def start(hub):
     if len(hub.devices) != 1:
         raise HostError("发现多台小米电视，请用客厅投屏应用选择。")
     tv = next(iter(hub.devices.values()))
-    # 查询的是 DLNA 接收器。部分机型不支持查询，仍可正常接收投屏。
     try:
-        state = tv.state()
-    except (OSError, RuntimeError, ValueError, ET.ParseError):
-        state = None
-    if (state or "").strip().upper() in ("PLAYING", "PAUSED_PLAYBACK"):
-        raise HostError("电视已有投屏，请先结束原来的投屏。")
-    try:
-        hub.start(small=True, kodi=False, target=tv.key)
+        hub.start(small=True, kodi=False, target=tv.key, require_idle=True)
     except ValueError as exc:
         raise HostError(str(exc)) from None
     return tv.name
@@ -242,6 +235,8 @@ def session(hub, src, dst, clock):
             return
         signal.alarm(15)
         if msg.get("type") == "start" and hub.current is None:
+            # 只给启动阶段多留时间，后续片段仍保留原来的 15 秒上限。
+            signal.alarm(24)
             send(dst, type="ready", name=start(hub))
             if msg.get("localAudio") is True:
                 spawn(lambda cast=hub.current: clock.watch(cast))

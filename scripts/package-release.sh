@@ -24,7 +24,7 @@ with ZipFile(one_click, 'w', compression=ZIP_DEFLATED) as archive:
     for name in ('manifest.json', 'worker.js', 'icon.png', 'player.js', 'studio.html',
                  'studio.js', 'settings.html', 'settings.css', 'settings.js'):
         archive.write('chrome/' + name, base + '组件/chrome/' + name)
-    for name in ('native_host', 'main', 'renderer', 'encoder_params', 'stream', 'kodi_stream'):
+    for name in ('native_host', 'main', 'renderer', 'smartshare', 'encoder_params', 'stream', 'kodi_stream'):
         archive.write('src/' + name + '.py', base + '组件/src/' + name + '.py')
 tools = dist / 'Android-Downloads.zip'
 with ZipFile(tools, 'w', compression=ZIP_DEFLATED) as archive:

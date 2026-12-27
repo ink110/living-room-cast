@@ -14,6 +14,7 @@ SERVICES = (
     "native_host",
     "main",
     "renderer",
+    "smartshare",
     "encoder_params",
     "stream",
     "kodi_stream",
@@ -59,6 +60,7 @@ class Installer(unittest.TestCase):
             "sys.dont_write_bytecode]))\n"
         )
         (src / "unrelated.py").touch()
+        (src / "receiver.json").write_text('{"device": "local-only"}')
 
     def run_command(self, *args, success=True):
         result = subprocess.run(
@@ -121,6 +123,9 @@ class Installer(unittest.TestCase):
         self.source.rename(wrapper / "组件")
         self.run_command()
         self.assertTrue((self.app / "扩展/studio.js").is_file())
+        self.assertTrue((self.app / "服务/smartshare.py").is_file())
+        self.assertFalse((self.app / "服务/receiver.json").exists())
+        self.assertNotIn(b"receiver.json", (self.app / ".install.json").read_bytes())
         self.run_command("--uninstall")
         self.assertFalse(self.register.exists())
 
@@ -141,25 +146,59 @@ class Installer(unittest.TestCase):
             self.assertEqual((self.app / "扩展" / name).read_bytes(), original)
             self.assertEqual((self.app / "扩展" / self.worker).read_text(), "// v1")
             path.write_bytes(original)
-        (self.source / "src/native_host.py").write_bytes(b"")
-        self.run_command(success=False)
-        self.assertEqual((self.app / "扩展" / self.worker).read_text(), "// v1")
+        for name in ("smartshare.py", "native_host.py"):
+            src = self.source / "src" / name
+            original = src.read_bytes()
+            src.unlink()
+            self.run_command(success=False)
+            src.write_bytes(b"")
+            self.run_command(success=False)
+            self.assertEqual((self.app / "服务" / name).read_bytes(), original)
+            self.assertEqual((self.app / "扩展" / self.worker).read_text(), "// v1")
+            src.write_bytes(original)
 
     def test_upgrade_and_rollback(self):
         self.run_command()
         self.run_command("--rollback", success=False)
         (self.ext / self.worker).write_text("// v2")
+        (self.source / "src/smartshare.py").write_text("# v2")
         (self.ext / "assets/icon.png").unlink()
         (self.ext / "new.js").touch()
         self.run_command()
         self.run_command()
         installed = self.app / "扩展"
+        self.assertEqual((self.app / "服务/smartshare.py").read_text(), "# v2")
         self.assertEqual((installed / self.worker).read_text(), "// v2")
         self.assertFalse((installed / "assets/icon.png").exists())
         self.run_command("--rollback")
+        self.assertEqual((self.app / "服务/smartshare.py").read_text(), "# mock\n")
         self.assertEqual((installed / self.worker).read_text(), "// v1")
         self.assertTrue((installed / "assets/icon.png").is_file())
         self.assertFalse((installed / "new.js").exists())
+
+    def test_rollback_to_version_before_smartshare(self):
+        self.run_command()
+        # 模拟旧版安装记录和文件，旧版尚未提供 smartshare 模块。
+        state_path = self.app / ".install.json"
+        state = json.loads(state_path.read_bytes())
+        del state["files"]["服务/smartshare.py"]
+        state_path.write_text(json.dumps(state))
+        module = self.app / "服务/smartshare.py"
+        module.unlink()
+        config = self.home / "Library/Application Support/LivingRoomCast/receiver.json"
+        config.parent.mkdir(parents=True)
+        config.write_bytes(b"keep")
+        (self.ext / self.worker).write_text("// v2")
+        self.run_command()
+        self.assertTrue(module.is_file())
+        self.run_command("--rollback")
+        self.assertFalse(module.exists())
+        self.assertEqual((self.app / "扩展" / self.worker).read_text(), "// v1")
+        self.run_command("--rollback")
+        self.assertTrue(module.is_file())
+        self.run_command("--uninstall")
+        self.assertFalse(module.exists())
+        self.assertEqual(config.read_bytes(), b"keep")
 
     def test_leave_unowned_files_and_edits_alone(self):
         self.run_command()
