@@ -1,8 +1,0 @@
-#!/bin/sh
-set -eu
-cd "$(dirname "$0")/../Resources"
-for python in /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do
-  if [ -x "$python" ]; then exec "$python" -E -B main.py "$@"; fi
-done
-echo "需要安装 Python 3.9 或更高版本。" >&2
-exit 1

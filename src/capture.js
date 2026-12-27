@@ -210,7 +210,15 @@
     schedule(active ? 2000 : 8000);
   }
 
+  function endPicking(c) {
+    if (!c.picker) return;
+    clearInterval(c.pickerTimer);
+    navigator.sendBeacon('picked/' + c.picker);
+    c.picker = null;
+  }
+
   function release(c) {
+    endPicking(c);
     c.timing?.stop();
     c.tabTiming?.stop();
     c.guard?.stop();
@@ -289,6 +297,11 @@
       busy: false,
       ending: false,
     });
+    // 选择电影时避免 Finder 重开控制页抢走焦点。不要等待网络，保留点击授权。
+    c.picker = crypto.randomUUID();
+    const picking = () => navigator.sendBeacon('picking/' + c.picker);
+    picking();
+    c.pickerTimer = setInterval(picking, 45000);
     show('working', '等待选择标签页', tip(), '正在选择…', 'wait');
     try {
       // 在点击事件中直接请求共享，用户选择前不启动电视端播放。
@@ -411,6 +424,7 @@
       });
       if (!data.session) return finish(c, '未能开始投屏，请重试。');
       c.session = encodeURIComponent(data.session);
+      endPicking(c);
       if (active !== c || c.ending) return navigator.sendBeacon('stop/' + c.session);
       const settings = {
         videoBitsPerSecond: el('compact').checked ? 6200000 : 12000000,

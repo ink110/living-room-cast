@@ -3,6 +3,7 @@ import json
 import os
 import pathlib
 import secrets
+import select
 import signal
 import subprocess
 import sys
@@ -25,6 +26,23 @@ class Hub:
         self.epoch = self.last = now()
         self.last_find = -100
         self.error = ""
+        self.pickers = {}
+
+    def picking(self, key, active):
+        # 选择标签页和窗口时尚未创建投屏会话。页面意外关闭时自动过期。
+        with self.lock:
+            if active:
+                self.pickers[key] = now() + 150
+            else:
+                self.pickers.pop(key, None)
+
+    def can_reopen(self):
+        with self.lock:
+            self.pickers = {k: t for k, t in self.pickers.items() if t > now()}
+            if self.pickers or (self.current and not self.current.closed):
+                return False
+            self.last = now()
+            return True
 
     def status(self):
         with self.lock:
@@ -162,6 +180,9 @@ class Control(http.server.BaseHTTPRequestHandler):
                     )
                 )
             method, _, session = path.partition("/")
+            if method in ("picking", "picked") and 0 < len(session) <= 64:
+                hub.picking(session, method == "picking")
+                return self.out(code=204)
             if method == "stop" and session:
                 hub.end(session)
                 return self.out(code=204)
@@ -204,6 +225,37 @@ def launch(hub):
     return server
 
 
+def open_control(server, link_only):
+    if link_only:
+        print(server.url, flush=True)
+        return
+    try:
+        subprocess.run(
+            ["/usr/bin/open", "-a", "Google Chrome", server.url], check=True, timeout=12
+        )
+    except (OSError, subprocess.SubprocessError):
+        raise SystemExit(2)
+
+
+def serve(server, launcher_fd=None, link_only=False):
+    h = server.hub
+    open_control(server, link_only)
+    while True:
+        if launcher_fd is None:
+            time.sleep(4)
+        elif select.select([launcher_fd], [], [], 4)[0]:
+            # 唯一消息为 REOPEN。合并连续点击，管道关闭表示启动器已退出。
+            commands = os.read(launcher_fd, 4096)
+            if not commands:
+                return
+            if b"REOPEN\n" in commands and h.can_reopen():
+                open_control(server, link_only)
+        if now() - h.last > (900 if h.last == h.epoch else 180) and (
+            not h.current or h.current.closed
+        ):
+            return
+
+
 if __name__ == "__main__":
     h = Hub()
     server = launch(h)
@@ -213,18 +265,11 @@ if __name__ == "__main__":
 
     signal.signal(signal.SIGTERM, quitnow)
     try:
-        if "--link" in sys.argv:
-            print(server.url, flush=True)
-        else:
-            subprocess.run(
-                ["/usr/bin/open", "-a", "Google Chrome", server.url], check=True
-            )
-        while True:
-            time.sleep(4)
-            if now() - h.last > (900 if h.last == h.epoch else 180) and (
-                not h.current or h.current.closed
-            ):
-                break
+        serve(
+            server,
+            sys.stdin.fileno() if "--launcher" in sys.argv else None,
+            "--link" in sys.argv,
+        )
     finally:
         server.shutdown()
         server.server_close()

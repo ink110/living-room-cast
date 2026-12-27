@@ -4,10 +4,10 @@ import http.client
 import io
 import json
 import os
-from pathlib import Path
 import sys
-from types import SimpleNamespace
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -134,6 +134,40 @@ class Controller(unittest.TestCase):
         self.assertEqual(403, self.call("POST", "start", "https://example.org")[0])
         self.assertEqual(404, self.call("GET", "../LICENSE")[0])
 
+    @patch.object(main.subprocess, "run")
+    def test_reopen_reuses_service_until_launcher_exits(self, run):
+        reader, writer = os.pipe()
+        self.addCleanup(os.close, reader)
+        with os.fdopen(writer, "wb") as pipe:
+            pipe.write(b"REOPEN\nREOPEN\n")
+        main.serve(self.s, reader)
+        self.assertEqual(run.call_count, 2)
+        for call in run.call_args_list:
+            self.assertEqual(call.args[0][-1], self.s.url)
+
+    def test_picker_blocks_reopen_until_cancel_or_expiry(self):
+        self.assertEqual(
+            403, self.call("POST", "picking/one", "https://example.org")[0]
+        )
+        self.assertTrue(self.hub.can_reopen())
+        for key in ("one", "two"):
+            self.assertEqual(204, self.call("POST", "picking/" + key)[0])
+        self.assertFalse(self.hub.can_reopen())
+        self.assertEqual(204, self.call("POST", "picked/one")[0])
+        self.assertFalse(self.hub.can_reopen())
+        self.assertEqual(204, self.call("POST", "picked/two")[0])
+        self.assertTrue(self.hub.can_reopen())
+        self.hub.picking("lost", True)
+        with patch.object(main, "now", return_value=main.now() + 151):
+            self.assertTrue(self.hub.can_reopen())
+
+    @patch.object(main.subprocess, "run")
+    def test_browser_launch_error_is_reported(self, run):
+        run.side_effect = FileNotFoundError()
+        with self.assertRaises(SystemExit) as failure:
+            main.open_control(self.s, False)
+        self.assertEqual(failure.exception.code, 2)
+
     @patch.object(main, "ffmpeg", "mock-ffmpeg")
     def test_explicit_target_and_stop(self):
         tv = SimpleNamespace(key="A", name="电影室", ip="10.20.30.40", is_kodi=False)
@@ -149,11 +183,13 @@ class Controller(unittest.TestCase):
             cast.return_value.closed = False
             self.assertEqual(200, self.call("POST", "small", **{"X-Target": "A"})[0])
             cast.assert_called_once_with(tv, small=True)
+            self.assertFalse(self.hub.can_reopen())
             self.assertEqual(409, self.call("POST", "start", **{"X-Target": "A"})[0])
             self.call("POST", "stop/other")
             cast.return_value.close.assert_not_called()
             self.assertEqual(204, self.call("POST", "stop/demo")[0])
             cast.return_value.close.assert_called_once()
+            self.assertTrue(self.hub.can_reopen())
 
 
 if __name__ == "__main__":

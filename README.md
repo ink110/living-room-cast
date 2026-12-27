@@ -17,7 +17,9 @@
 
 - 打开小米电视，停在首页。Mac 和电视连接同一个路由器即可，电视可以插网线。
 - Mac 需要 [Google Chrome](https://www.google.com/chrome/)、Python 3.9 或更高版本、带 libx264 和 AAC 编码器的 [FFmpeg](https://formulae.brew.sh/formula/ffmpeg)。安装包不含这些依赖。已装 [Homebrew](https://brew.sh/) 的用户可以在终端运行 `brew install python ffmpeg`。
-- 下载 [LivingRoomCast-macOS.zip](https://github.com/ink110/living-room-cast/releases/latest/download/LivingRoomCast-macOS.zip)，解压后将「客厅投屏」拖进「应用程序」。当前版本未经 Apple 签名和公证。若系统阻止启动，可按文末说明从源码运行。
+- 下载 [LivingRoomCast-macOS.zip](https://github.com/ink110/living-room-cast/releases/latest/download/LivingRoomCast-macOS.zip)，解压后将「客厅投屏」拖进「应用程序」。安装包适用于 macOS 12 及以上的 Apple 芯片和 Intel Mac。应用使用本地临时签名，未使用 Apple Developer ID 签名，也未经 Apple 公证。若系统阻止启动，可按文末说明从源码运行。
+
+**从 v1.0.0 升级**　先结束投屏，关闭旧的投屏控制页。若访达仍提示「没有响应」，等约 3 分钟让旧服务退出，再用新版替换「应用程序」里的旧版。手机和电视无需重新安装。
 
 ### 2 · 先选声音，再选画面
 
@@ -58,6 +60,7 @@
 
 已用 Mac mini 和一台在局域网中报告为 **Xiaomi MediaRenderer** 的小米电视实测。只识别厂商为 `Xiaomi` 且型号为 `Xiaomi MediaRenderer` 的 UPnP 播放器。电视可以改名，网络地址也可以变化。未验证全系列和不同地区的固件。
 
+- **重新打开控制页**　空闲时双击「客厅投屏」，会在 Chrome 打开控制页，复用仍在运行的服务。正在选择电影或投屏时，请回到原来的「客厅投屏」标签页操作，避免打断电影。
 - **找不到电视**　先确认电视已开机，路由器允许设备互访，Mac 已允许本地网络访问。点击「重新连接」。如果路由器过滤组播，可从源码指定电视的局域网 IPv4，见下方示例。
 - **没有声音**　停止后重新选择电影标签页，检查「共享标签页音频」是否勾选。
 - **画面突然停住**　先看 Mac 上原片是否也卡。把电影窗口移回前台、退出最小化，保留 720p。可在投屏页查看最近约 5 秒的采集间隔。
@@ -81,7 +84,7 @@ CAST_TV_IP=192.168.1.100 python3 -B src/main.py
 ```sh
 # 离线测试，不会操作电视
 python3 -B -m unittest discover -s tests -v
-# 在 macOS 上生成 dist/LivingRoomCast-macOS.zip
+# 在装有 Xcode Command Line Tools 的 Mac 上生成 dist/LivingRoomCast-macOS.zip
 ./scripts/build-mac.sh
 ```
 
