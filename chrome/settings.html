@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="icon.png" />
+    <title>客厅投屏 · 声音设置</title>
+    <link rel="stylesheet" href="settings.css" />
+    <script src="settings.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icon.png" width="54" height="54" alt="" />
+        <div>
+          <h1>客厅投屏</h1>
+          <p>在电影页点小电视图标开始投屏，再点一次停止。</p>
+        </div>
+      </header>
+      <section id="state" aria-live="polite">
+        <div>
+          <strong id="status">等待投屏</strong>
+          <p id="note">也可以在电影页按 ⌥ ⇧ P。</p>
+        </div>
+        <button id="stop" hidden>停止投屏</button>
+      </section>
+      <fieldset>
+        <legend>声音从哪里播放</legend>
+        <label class="choice"
+          ><input type="radio" name="sound" value="mac" checked />
+          <span
+            ><strong>Mac 当前音箱</strong><small>跟随 Mac 的输出设备，电视只显示画面。</small></span
+          ></label
+        >
+        <label class="choice"
+          ><input type="radio" name="sound" value="tv" />
+          <span
+            ><strong>电视</strong><small>由电视播放声音和画面，Mac 保持安静。</small></span
+          ></label
+        >
+        <p id="saved" role="status"></p>
+      </fieldset>
+      <section id="tune">
+        <div class="row">
+          <label for="delay">口型微调</label><output for="delay" id="value">0 毫秒</output>
+        </div>
+        <p>声音比嘴型早就向右调，比嘴型晚就向左调。投屏时立即生效。</p>
+        <input type="range" min="-3000" max="3000" step="50" value="0" id="delay" />
+        <div class="row">
+          <small>声音提前</small><button id="reset">恢复自动同步</button><small>声音延后</small>
+        </div>
+      </section>
+      <footer>
+        只共享点击时的电影标签页。关闭或刷新电影页会结束投屏。<br />若影片不允许共享，请使用平台提供的播放方式。
+      </footer>
+    </main>
+  </body>
+</html>

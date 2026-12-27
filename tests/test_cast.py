@@ -8,11 +8,12 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import main
 import renderer
+import stream
 from encoder_params import encoder
 
 
@@ -49,9 +50,23 @@ class Discovery(unittest.TestCase):
             renderer.resolve(tv)
 
     @patch.object(renderer.P, "open")
+    def test_hyperdlna_receiver(self, get):
+        path = "/smartshare/render/avt_control"
+        get.side_effect = [
+            device(model="hyperDLNA", path=path),
+            device(model="hyperDLNA", path=path),
+        ]
+        tv = renderer.Renderer(self.ip)
+        self.assertFalse(tv.is_kodi)
+        self.assertEqual(tv.url, f"http://{self.ip}:49152{path}")
+        self.assertEqual(renderer.resolve(tv).key, tv.key)
+
+    @patch.object(renderer.P, "open")
     def test_wrong_brand_or_control_address(self, get):
         for reply in (
             device(maker="Other"),
+            device(model="hyperDLNA", maker="Other"),
+            device(model="hyperDLNA", path="http://10.20.30.99/other"),
             device(model="Speaker"),
             device(path="http://example.com/control"),
         ):
@@ -104,6 +119,55 @@ class Discovery(unittest.TestCase):
             self.assertEqual(args[args.index("-r:v") + 1], "60")
             self.assertIn("libx264", args)
             self.assertIn("aac", args)
+
+
+class LivePlayback(unittest.TestCase):
+    def setUp(self):
+        c = self.cast = stream.Cast.__new__(stream.Cast)
+        c.phase = "buffering"
+        c.sent, c.closed = True, False
+        c.rate = c.delivered = 600000
+        c.last_read = stream.now()
+        c.tv = Mock()
+        c.tv.state.return_value = "PLAYING"
+        c.tv.position.return_value = ("00:00:00", "00:00:00")
+
+    def test_live_stream_does_not_require_a_clock(self):
+        c = self.cast
+        c.check_playback()
+        self.assertEqual(c.phase, "playing")
+        c.tv.position.assert_not_called()
+        c.check_playback()
+        c.tv.state.assert_called_once()
+
+    def test_no_playing_on_probe_or_stale_connection(self):
+        c = self.cast
+        for field, value in [
+            ("sent", False),
+            ("closed", True),
+            ("delivered", 0),
+            ("delivered", c.rate - 1),
+            ("last_read", stream.now() - 2),
+        ]:
+            with self.subTest(field=field), patch.object(c, field, value):
+                c.check_playback()
+                self.assertEqual(c.phase, "buffering")
+        c.tv.state.assert_not_called()
+
+    def test_wait_for_transport_and_retry_on_temporary_error(self):
+        c = self.cast
+        c.tv.state.side_effect = [
+            OSError(),
+            "STOPPED",
+            "TRANSITIONING",
+            "PAUSED_PLAYBACK",
+            " PLAYING ",
+        ]
+        for _ in range(4):
+            c.check_playback()
+            self.assertEqual(c.phase, "buffering")
+        c.check_playback()
+        self.assertEqual(c.phase, "playing")
 
 
 class Controller(unittest.TestCase):

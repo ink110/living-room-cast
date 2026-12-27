@@ -100,7 +100,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 "#EXT-X-INDEPENDENT-SEGMENTS",
             ]
             for idx, duration, _ in segments:
-                lines.extend(["#EXTINF:%.6f," % duration, str(idx) + ".ts"])
+                lines.extend([f"#EXTINF:{duration:.6f},", f"{idx}.ts"])
             data = ("\n".join(lines) + "\n").encode()
             mime = "application/vnd.apple.mpegurl"
         else:
@@ -136,10 +136,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if body:
                 self.wfile.write(data[a : b + 1])
                 if leaf.endswith(".ts"):
-                    t = now()
-                    if s.last_read:
-                        s.gap = max(s.gap, t - s.last_read)
-                    s.last_read = t
+                    with s.ready:
+                        t = now()
+                        if s.last_read:
+                            s.gap = max(s.gap, t - s.last_read)
+                        s.last_read = t
+                        s.delivered += b - a + 1
         except OSError:
             pass
 

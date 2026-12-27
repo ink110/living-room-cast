@@ -95,7 +95,7 @@ class Renderer:
                 if (
                     not name
                     or maker.casefold() != "xiaomi"
-                    or model.casefold() != "xiaomi mediarenderer"
+                    or model.casefold() not in ("xiaomi mediarenderer", "hyperdlna")
                 ):
                     continue
             elif tv != original.ip or not _kodi(name, model, maker):
@@ -256,7 +256,7 @@ def _locations():
 
 
 def discover():
-    """发现实测的 Xiaomi MediaRenderer。只处理局域网声明的接收器。"""
+    """发现小米原生接收器。只处理局域网声明的接收器。"""
     fixed = os.getenv("CAST_TV_IP", "").strip()
     if fixed:
         if not private_ip(fixed):

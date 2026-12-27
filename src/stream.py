@@ -1,5 +1,6 @@
 import collections
 import contextlib
+import http.client
 import http.server
 import os
 import re
@@ -8,6 +9,7 @@ import socket
 import subprocess
 import threading
 import time
+import xml.etree.ElementTree as ET
 
 from encoder_params import encoder
 from renderer import TVServer, local_ip
@@ -57,6 +59,7 @@ class StreamHandler(http.server.BaseHTTPRequestHandler):
                 # 已发送内容在成功写入后才出队。慢读可反压，不能跳过编码后的字节。
                 target = now()
                 last = 0
+                s.delivered = 0
                 while not s.closed:
                     with s.ready:
                         if not s.buf:
@@ -76,7 +79,12 @@ class StreamHandler(http.server.BaseHTTPRequestHandler):
                     t = now()
                     if last:
                         s.gap = max(s.gap, t - last)
+                    # 恒定码率的 TS。只累计写成功的包，重连不把已发送的时长清零。
+                    # 以当前包的起点反推发送起点，持续背压会让这个值后移。
+                    s.transfer_origin = t - s.transferred / s.rate
+                    s.transferred += len(data)
                     last = s.last_read = t
+                    s.delivered += len(data)
                     # 极短的调度误差可追回。长时间阻塞后不把积压的数据一次性灌给电视。
                     target = max(target + len(data) / s.rate, t - 0.025)
                     with s.ready:
@@ -106,6 +114,9 @@ class Cast:
         self.sending = threading.Lock()
         self.last_input = self.started = now()
         self.last_read = self.first_data = self.cursor = self.bytes = self.fps = 0
+        self.delivered = 0
+        self.transferred = 0
+        self.transfer_origin = None
         self.gap = self.ingap = self.starved = 0
         self.closed = self.sent = False
         self.stats = {}
@@ -195,6 +206,25 @@ class Cast:
         except (OSError, ValueError):
             pass
 
+    def check_playback(self):
+        # 小米 hyperDLNA 在直播 TS 时会一直返回 00:00:00。进度只用于
+        # 校准声音。确认开播需要播放器报告 PLAYING 且该连接已接收至少
+        # 一秒的恒定码率数据，避免将 HEAD 或短暂探测当作播放。
+        def receiving():
+            return (
+                self.sent
+                and not self.closed
+                and self.delivered >= self.rate
+                and now() - self.last_read < 1.5
+            )
+
+        if self.phase != "buffering" or not receiving():
+            return
+        with contextlib.suppress(OSError, RuntimeError, ValueError, ET.ParseError):
+            state = (self.tv.state() or "").strip().upper()
+            if state == "PLAYING" and receiving():
+                self.phase = "playing"
+
     def monitor(self):
         try:
             nextlog = now() + 4
@@ -213,15 +243,7 @@ class Cast:
                 if self.sent:
                     if now() - (self.last_read or self.first_data) > 18:
                         return self.close("电视已停止接收，请检查电视是否开机。")
-                    if self.last_read and self.phase != "playing":
-                        with contextlib.suppress(Exception):
-                            pos, _ = self.tv.position()
-                            if (
-                                pos
-                                not in (None, "NOT_IMPLEMENTED", "00:00:00", "0:00:00")
-                                and self.tv.state() == "PLAYING"
-                            ):
-                                self.phase = "playing"
+                    self.check_playback()
                 if os.environ.get("CAST_METRICS") and now() >= nextlog:
                     print(
                         "buffer_s",
@@ -248,8 +270,17 @@ class Cast:
                     nextlog = now() + 5
                     self.gap = self.ingap = 0
                 time.sleep(0.2 if self.phase != "playing" else 0.8)
-        except Exception:
+        except (
+            OSError,
+            RuntimeError,
+            ValueError,
+            ET.ParseError,
+            http.client.HTTPException,
+        ):
             self.close("暂时连不上电视，请确保电视已开机。")
+        except Exception:
+            self.close("播放监测异常，已停止本次投屏。")
+            raise
 
     def stop_own(self):
         with contextlib.suppress(Exception):
